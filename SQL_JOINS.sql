@@ -29,21 +29,14 @@ LEFT JOIN Customers
 ON Orders.CustomerID = Customers.CustomerID;
 
 /* Question 4: Display all customers and orders, whether matched or not. */
-SELECT Customers.CustomerID,
-       Customers.CustomerName,
-       Orders.OrderID,
-       Orders.Amount
-FROM Customers
-LEFT JOIN Orders
-ON Customers.CustomerID = Orders.CustomerID
-UNION
-SELECT Customers.CustomerID,
-       Customers.CustomerName,
-       Orders.OrderID,
-       Orders.Amount
-FROM Customers
-RIGHT JOIN Orders
-ON Customers.CustomerID = Orders.CustomerID;
+SELECT c.CustomerID, c.CustomerName, o.OrderID, o.Amount
+FROM Customers c
+LEFT JOIN Orders o ON c.CustomerID = o.CustomerID
+UNION ALL
+SELECT o.CustomerID, c.CustomerName, o.OrderID, o.Amount
+FROM Orders o
+LEFT JOIN Customers c ON o.CustomerID = c.CustomerID
+WHERE c.CustomerID IS NULL;
 
 /* Question 5: Find customers who have not placed any orders. */
 SELECT Customers.CustomerID,
@@ -70,15 +63,23 @@ FROM Customers
 CROSS JOIN Orders;
 
 /* Question 8: Show all customers along with order and payment amounts in one table. */
-SELECT Customers.CustomerName,
-       Orders.OrderID,
-       Orders.Amount AS OrderAmount,
-       Payments.Amount AS PaymentAmount
-FROM Customers
-LEFT JOIN Orders
-ON Customers.CustomerID = Orders.CustomerID
-LEFT JOIN Payments
-ON Customers.CustomerID = Payments.CustomerID;
+-- Output grain: one row per customer, including customers with no activity.
+WITH OrderTotals AS (
+    SELECT CustomerID, SUM(Amount) AS OrderAmount
+    FROM Orders
+    GROUP BY CustomerID
+), PaymentTotals AS (
+    SELECT CustomerID, SUM(Amount) AS PaymentAmount
+    FROM Payments
+    GROUP BY CustomerID
+)
+SELECT c.CustomerID, c.CustomerName,
+       COALESCE(o.OrderAmount, 0) AS OrderAmount,
+       COALESCE(p.PaymentAmount, 0) AS PaymentAmount
+FROM Customers c
+LEFT JOIN OrderTotals o ON c.CustomerID = o.CustomerID
+LEFT JOIN PaymentTotals p ON c.CustomerID = p.CustomerID
+ORDER BY c.CustomerID;
 
 /* Question 9: Retrieve all customers who have both placed orders and made payments. */
 SELECT DISTINCT Customers.CustomerID,
